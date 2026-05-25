@@ -1,0 +1,224 @@
+//stvaranje vrhova tipa Klub
+LOAD CSV WITH HEADERS FROM ''
+AS row
+CREATE (:Klub {
+  naziv: row.Klub
+});
+
+//stvaranje vrhova tipa Kuglana
+LOAD CSV WITH HEADERS FROM ''
+AS row
+CREATE (:Kuglana {
+  naziv: row.naziv,
+  ulica: row.ulica,
+  grad: row.grad,
+  brStaza: row.brStaza
+});
+
+//stvaranje vrhova tipa Liga
+LOAD CSV WITH HEADERS FROM ''
+AS row
+CREATE (:Liga{
+  naziv: row.naziv,
+  stupanj: row.stupanj
+});
+
+//stvaranje vrhova tipa Igrac
+LOAD CSV WITH HEADERS FROM ''
+AS row
+CREATE (:Igrac{
+  ime: row.ime,
+  prezime: row.prezime,
+  spol: row.spol,
+  HKS_ID: row.HKS_ID,
+  NBC_ID: row.NBC_ID,
+  kategorija: row.kategorija,
+  pravoNastupa: row.pravo_nastupa,
+  nacionalnost: row.nacionalnost,
+  datumIzdavanjaIskaznice: row.datum_izdavanja_iskaznice,
+  valjanostIskaznice: row.valjanost_iskaznice
+});
+
+//stvaranje vrhova tipa Ekipa
+LOAD CSV WITH HEADERS FROM ''
+AS row
+WITH DISTINCT row.ekipa AS nazivE
+CREATE (:Ekipa{
+  naziv: nazivE
+});
+
+//stvaranje bridova tipa NATJECE_SE_U i povezivanje vrhova tipa Ekipa i Liga
+LOAD CSV WITH HEADERS FROM '' 
+AS row
+WITH DISTINCT row.ekipa AS nazivE, row.liga AS nazivL
+MATCH (a:Ekipa {naziv: nazivE})
+MATCH (b:Liga {naziv: nazivL})
+MERGE (a)-[:NATJECE_SE_U]->(b);
+
+//stvaranje bridova tipa DOMACINSTVO_NA i povezivanje vrhova tipa Ekipa i Kuglana
+LOAD CSV WITH HEADERS FROM '' 
+AS row
+WITH DISTINCT row.ekipa AS nazivE, row.kuglana_domaćinstva AS kuglana
+MATCH (a:Ekipa {naziv: nazivE})
+MATCH (b:Kuglana {naziv: kuglana})
+MERGE (a)-[:DOMACINSTVO_NA]->(b);
+
+//stvaranje bridova tipa JE_CLAN i povezivanje vrhova tipa Igrac i Klub
+LOAD CSV WITH HEADERS FROM '' 
+AS row
+WITH DISTINCT row.HKS_ID AS igrac, row.klub AS klub
+MATCH (a:Igrac {HKS_ID: igrac})
+MATCH (b:Klub {naziv: klub})
+MERGE (a)-[:JE_CLAN]->(b);
+
+//stvaranje bridova tipa NATJECE_SE_ZA i povezivanje vrhova tipa Igrac i Ekipa
+LOAD CSV WITH HEADERS FROM '' 
+AS row
+WITH DISTINCT row.HKS_ID AS igrac, row.ekipa AS nazivE
+MATCH (a:Igrac {HKS_ID: igrac})
+MATCH (b:Ekipa {naziv: nazivE})
+MERGE (a)-[:NATJECE_SE_ZA]->(b);
+
+//stvaranje bridova tipa PRIPADA i povezivanje vrhova tipa Ekipa i Klub
+LOAD CSV WITH HEADERS FROM '' 
+AS row
+WITH DISTINCT row.klub AS klub, row.ekipa AS ekipa
+MATCH (a:Ekipa {naziv: ekipa})
+MATCH (b:Klub {naziv: klub})
+MERGE (a)-[:PRIPADA]->(b);
+
+//kreiranje ekipe ŽKK Zaprešić
+CREATE (:Ekipa {naziv:'ŽKK Zaprešić'});
+
+//kreiranje ekipe Endi-Tekstilac
+CREATE (:Ekipa {naziv:'Endi-Tekstilac'});
+
+//stvaranje bridova tipa NATJECE_SE_ZA između vrhova tipa Igrac i novih vrhova tipa Ekipa
+LOAD CSV WITH HEADERS FROM '' 
+AS row
+WITH DISTINCT row.HKS_ID AS igrac, row.ekipa AS nazivE
+MATCH (a:Igrac {HKS_ID: igrac})
+MATCH (b:Ekipa {naziv: nazivE})
+MERGE (a)-[:NATJECE_SE_ZA]->(b);
+
+//stvaranje bridova tipa DOMACINSTVO_NA između novih vrhova tipa Ekipa i vrhova tipa Kuglana
+LOAD CSV WITH HEADERS FROM '' 
+AS row
+WITH DISTINCT row.ekipa AS nazivE, row.kuglana_domaćinstva AS kuglana
+MATCH (a:Ekipa {naziv: nazivE})
+MATCH (b:Kuglana {naziv: kuglana})
+MERGE (a)-[:DOMACINSTVO_NA]->(b);
+
+//stvaranje bridova tipa PRIPADA između novih vrhova tipa Ekipa i vrhova tipa Klub
+LOAD CSV WITH HEADERS FROM '' 
+AS row
+WITH DISTINCT row.klub AS klub, row.ekipa AS ekipa
+MATCH (a:Ekipa {naziv: ekipa})
+MATCH (b:Klub {naziv: klub})
+MERGE (a)-[:PRIPADA]->(b);
+
+//stvaranje bridova tipa NATJECE_SE_U između novih vrhova tipa Ekipa i vrhova tipa Liga
+LOAD CSV WITH HEADERS FROM '' 
+AS row
+WITH DISTINCT row.ekipa AS nazivE, row.liga AS nazivL
+MATCH (a:Ekipa {naziv: nazivE})
+MATCH (b:Liga {naziv: nazivL})
+MERGE (a)-[:NATJECE_SE_U]->(b);
+
+
+//Dvojno registrirani igrači 1
+//traženje svih vrhova tipa Igrac i bridova s vrhovima tipa Klub
+//traženje Ekipa za koje se Igraci natjecu, 
+//ali pod uvjetom da se klubIgraca i klubEkipe ne podudaraju
+MATCH (i:Igrac)-[r1:JE_CLAN]->(klubIgraca:Klub),
+      (i)-[r2:NATJECE_SE_ZA]->(ekipa1:Ekipa)-[r3:PRIPADA]->(klubEkipe1:Klub)
+WHERE klubIgraca <> klubEkipe1
+
+//za gore odabrane Igrace traženje matične Ekipe, tj. Ekipe Lluba kojeg su članovi
+MATCH (i)-[r4:NATJECE_SE_ZA]->(ekipa2:Ekipa)-[r5:PRIPADA]->(klubIgraca)
+
+//prikaz odabranih vrhova i bridova
+RETURN DISTINCT
+  i, r1, klubIgraca,
+  r2, ekipa1, r3, klubEkipe1,
+  r4, ekipa2, r5
+ORDER BY i.prezime, i.ime;
+
+
+//Dvojno registrirani igrači 2
+//traženje kao gore, ali sa jednom razlikom
+MATCH (i:Igrac)-[r1:JE_CLAN]->(klubIgraca:Klub),
+      (i)-[r2:NATJECE_SE_ZA]->(ekipa1:Ekipa)-[r3:PRIPADA]->(klubEkipe1:Klub)
+WHERE klubIgraca <> klubEkipe1
+
+MATCH (i)-[r4:NATJECE_SE_ZA]->(ekipa2:Ekipa)-[r5:PRIPADA]->(klubIgraca)
+
+//razlika: povezivanjem vrhova tipa Ekipa sa vrhovima tipa Liga
+OPTIONAL MATCH (ekipa1)-[r6:NATJECE_SE_U]->(liga1:Liga)
+OPTIONAL MATCH (ekipa2)-[r7:NATJECE_SE_U]->(liga2:Liga)
+
+RETURN DISTINCT
+  i, r1, klubIgraca,
+  r2, ekipa1, r3, klubEkipe1, r6, liga1,
+  r4, ekipa2, r5, r7, liga2
+ORDER BY i.prezime, i.ime;
+
+
+//NBC igrači HEP HKSL 1
+//traženje svih vrhova tipa Igrac povezanih vezom NATJECE_SE_ZA sa vrhovima Ekipa
+//povezanih vezom NATJECE_SE_U sa vrhovima Liga 
+//gdje je atribut stupanj lige jednak IV
+MATCH (i:Igrac)-[r1:NATJECE_SE_ZA]->(e:Ekipa)-[r2:NATJECE_SE_U]->(l:Liga)
+WHERE l.stupanj = "IV"
+RETURN DISTINCT i, r1, e, r2, l
+ORDER BY i.prezime, i.ime;
+
+
+//NBC igrači HEP HKSL 2
+//traženje istih vrhova Igrac kao gore s dodatnim uvjetom da postoji atribut NBC_ID
+MATCH (i:Igrac)-[r1:NATJECE_SE_ZA]->(e:Ekipa)-[r2:NATJECE_SE_U]->(l:Liga)
+WHERE l.stupanj = "IV"
+  AND i.NBC_ID IS NOT NULL
+RETURN DISTINCT i, r1, e, r2, l
+ORDER BY i.prezime, i.ime;
+
+
+//NBC igrači HEP HKSL 3
+//računanje postotka zastupljenosti NBC igrača
+MATCH (i:Igrac)-[:NATJECE_SE_ZA]->(:Ekipa)-[:NATJECE_SE_U]->(l:Liga)
+WHERE l.stupanj = "IV"
+WITH collect(i) AS igraci //spremanje igraca IV stupnja lige u kolekciju igraci
+WITH igraci,
+     [i IN igraci WHERE i.NBC_ID IS NOT NULL] AS withNBC //spremanje NBC igraca u kolekciju withNBC
+RETURN
+  size(igraci) AS ukupno_igraca, //broj svih igraca
+  size(withNBC) AS s_nbc_id, //broj NBC igraca
+  toFloat(size(withNBC)) / size(igraci) * 100 AS postotak_nbc;
+
+
+//Liga sa najviše igrača
+//traženje svih različitih vrhova tipa Igrac u pojedinoj ligi 
+//te računanje koliko ih u svakoj ligi ima
+MATCH (i:Igrac)-[:NATJECE_SE_ZA]->(e:Ekipa)-[:NATJECE_SE_U]->(l:Liga)
+WITH l, collect(DISTINCT i) AS igraci, count(DISTINCT i) AS brojIgraca
+ORDER BY brojIgraca DESC //sortiranje po broju igrača
+LIMIT 1 //ograničenje na točno jednu ligu (onu s najviše igrača)
+
+// povezivanje vrhova tipa Igrac, Ekipa i Kuglana relevantnih za odabranu ligu
+MATCH (e:Ekipa)-[rel2:NATJECE_SE_U]->(l)
+OPTIONAL MATCH (e)-[rel3:DOMACINSTVO_NA]->(k:Kuglana)
+OPTIONAL MATCH (i:Igrac)-[rel1:NATJECE_SE_ZA]->(e)
+WHERE i IN igraci
+
+RETURN DISTINCT i, rel1, e, rel2, l, rel3, k
+ORDER BY e.naziv, i.prezime, i.ime;
+
+
+//Klubovi sa igračima u mlađim dobnim kategorijama
+//traženje svih vrhova tipa Igrac i njihovih klubova koji se ne natječe niti za jednu Ekipu
+//a čiji atribut kategorija sadrži slovo "U"
+MATCH (i:Igrac)-[r:JE_CLAN]->(k:Klub)
+WHERE NOT (i)-[:NATJECE_SE_ZA]->(:Ekipa)
+  AND i.kategorija CONTAINS "U"
+RETURN DISTINCT i, r, k
+ORDER BY i.prezime, i.ime;
